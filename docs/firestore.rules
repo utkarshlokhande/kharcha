@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedInAs(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Each person can only read and write their own expenses
+    match /users/{uid}/expenses/{id} {
+      allow read, delete: if signedInAs(uid);
+      allow create, update: if signedInAs(uid)
+        && request.resource.data.amt is number
+        && request.resource.data.amt > 0
+        && request.resource.data.amt < 100000000
+        && request.resource.data.cat in ['housing','food','transport','utilities','personal','lifestyle','family','travel','misc']
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 120;
+    }
+
+    // Budgets & preferences
+    match /users/{uid}/meta/{doc} {
+      allow read, write: if signedInAs(uid);
+    }
+  }
+}
